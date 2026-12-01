@@ -18,7 +18,7 @@ test("the defaults", () => {
     enabled: true, title: "Claude Code", minTurnSeconds: 30, notifyAutomated: false, quiet: "", rateLimitSeconds: 20,
     includeLastMessage: false, includeLastMessageRemote: false, terminal: "osc9", desktop: false,
     ntfy: { topic: "", url: "https://ntfy.sh", token: "", priority: "" },
-    pushover: { token: "", user: "", url: "https://api.pushover.net/1/messages.json" },
+    pushover: { token: "", user: "", priority: "", url: "https://api.pushover.net/1/messages.json" },
     slack: { url: "" }, discord: { url: "" }, teams: { url: "", format: "card" }, command: [], types: {}, mutedProjects: [], name: "",
   });
   assert.deepEqual(normalizeConfig(null), normalizeConfig({}));
@@ -31,7 +31,7 @@ test("normalizeConfig keeps good values", () => {
     enabled: false, title: "Bot", minTurnSeconds: 90, notifyAutomated: true, quiet: "22:00-08:00", rateLimitSeconds: 0,
     includeLastMessage: true, includeLastMessageRemote: true, terminal: "osc777", desktop: true,
     ntfy: { topic: "my-topic", url: "https://ntfy.example.com", token: "tk_x", priority: "high" },
-    pushover: { token: "app-token", user: "user-key" },
+    pushover: { token: "app-token", user: "user-key", priority: "-1" },
     slack: { url: SLACK_URL }, teams: { url: SLACK_URL, format: "text" }, command: ["node", "x.js"], types: { agent_completed: true, auth_success: false },
     mutedProjects: ["/a/b"],
   });
@@ -42,7 +42,7 @@ test("normalizeConfig keeps good values", () => {
   assert.equal(c.rateLimitSeconds, 0);
   assert.equal(c.terminal, "osc777");
   assert.equal(c.ntfy.priority, "high");
-  assert.deepEqual(c.pushover, { token: "app-token", user: "user-key", url: "https://api.pushover.net/1/messages.json" });
+  assert.deepEqual(c.pushover, { token: "app-token", user: "user-key", priority: "low", url: "https://api.pushover.net/1/messages.json" });
   assert.equal(c.teams.format, "text");
   assert.deepEqual(c.command, ["node", "x.js"]);
   assert.deepEqual(c.types, { agent_completed: true, auth_success: false });
@@ -64,7 +64,7 @@ test("normalizeConfig replaces bad values with defaults, so a typo cannot break 
   assert.equal(c.desktop, false);
   assert.deepEqual(c.ntfy, { topic: "", url: "https://ntfy.sh", token: "", priority: "" });
   assert.equal(c.slack.url, "");
-  assert.deepEqual(c.pushover, { token: "", user: "", url: "https://api.pushover.net/1/messages.json" });
+  assert.deepEqual(c.pushover, { token: "", user: "", priority: "", url: "https://api.pushover.net/1/messages.json" });
   assert.equal(c.discord.url, "", "a webhook over plain http to another host is refused");
   assert.equal(c.teams.format, "card");
   assert.deepEqual(c.command, []);
@@ -304,6 +304,39 @@ test("set ntfy.topic auto makes a long random topic that is valid, and different
   assert.equal(a.shown, a.data.ntfy.topic, "a generated topic is shown in full, once: it has to be typed into the phone app");
   assert.match(a.note, /Subscribe to this exact name/);
   assert.equal(set({}, "ntfy.topic", "my-own-secret-topic").note, undefined, "a topic you typed yourself is shown masked and has no note");
+});
+
+test("set pushover.priority stores canonical names and clears event overrides", () => {
+  const priorities = ["lowest", "low", "normal", "high"];
+  for (const [i, name] of priorities.entries()) {
+    for (const input of [name, name.toUpperCase(), String(i - 2)]) {
+      const result = set({}, "pushover.priority", input);
+      assert.equal(result.ok, true, input);
+      assert.equal(result.shown, name);
+      assert.equal(result.data.pushover.priority, name);
+    }
+  }
+  for (const input of ["default", "NONE", "off"]) {
+    const result = set({ pushover: { priority: "high", user: "sample" } }, "pushover.priority", input);
+    assert.deepEqual(result.data.pushover, { user: "sample" });
+    assert.match(result.shown, /by event/);
+  }
+  for (const input of ["EMERGENCY", "2"]) {
+    const result = set({}, "pushover.priority", input);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /retry.*expire/);
+  }
+  assert.match(set({}, "pushover.priority", "urgent").error, /lowest, low, normal, high/);
+});
+
+test("hand-edited pushover.priority normalizes supported values and reports invalid ones", () => {
+  assert.equal(normalizeConfig({ pushover: { priority: 0 } }).pushover.priority, "normal");
+  assert.equal(normalizeConfig({ pushover: { priority: " HIGH " } }).pushover.priority, "high");
+  for (const priority of ["urgent", 2, null, ["high"]]) {
+    const raw = { pushover: { priority } };
+    assert.equal(normalizeConfig(raw).pushover.priority, "");
+    assert.match(configProblems(raw).join(" "), /pushover\.priority.*by event/);
+  }
 });
 
 test("set Pushover credentials as masked user-only secrets and allow a local test endpoint", () => {

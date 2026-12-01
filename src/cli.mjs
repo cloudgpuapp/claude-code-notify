@@ -51,7 +51,7 @@ Settings (stored in <config folder>/notify.json; add --project for the few that 
   claude-notify set terminal osc9|osc777|title|bell|off
   claude-notify set desktop on|off
   claude-notify set ntfy.topic <topic|auto>      also: ntfy.url, ntfy.token, ntfy.priority
-  claude-notify set pushover.token <app-token>    also: pushover.user, pushover.url
+  claude-notify set pushover.token <app-token>    also: pushover.user, pushover.url, pushover.priority
   claude-notify set slack.url <url>              also: discord.url, teams.url, teams.format card|text
   claude-notify set command <program> [args...]  your own command (use -- before args that start with -)
   claude-notify set minTurnSeconds <n>           quiet <HH:MM-HH:MM|off>    notifyAutomated on|off
@@ -195,7 +195,7 @@ function describeChannels(cfg) {
     ? `on: topic ${maskSecret(cfg.ntfy.topic)} at ${cfg.ntfy.url}${cfg.ntfy.token ? `, token ${maskSecret(cfg.ntfy.token)}` : ""}${cfg.ntfy.priority ? `, priority ${cfg.ntfy.priority}` : ""}`
     : "off (claude-notify set ntfy.topic auto)"]);
   rows.push(["pushover", cfg.pushover.token && cfg.pushover.user
-    ? `on: user ${maskSecret(cfg.pushover.user)}, token ${maskSecret(cfg.pushover.token)}`
+    ? `on: user ${maskSecret(cfg.pushover.user)}, token ${maskSecret(cfg.pushover.token)}${cfg.pushover.priority ? `, priority ${cfg.pushover.priority}` : ""}`
     : "off (set pushover.token and pushover.user)"]);
   rows.push(["slack", cfg.slack.url ? `on: ${maskUrl(cfg.slack.url)}` : "off"]);
   rows.push(["discord", cfg.discord.url ? `on: ${maskUrl(cfg.discord.url)}` : "off"]);

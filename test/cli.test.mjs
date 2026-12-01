@@ -79,6 +79,20 @@ test("set writes <config>/notify.json, keeps what was there, and confirms", asyn
   });
 });
 
+test("set and status show the Pushover priority with masked credentials", async () => {
+  await withBox((box) => {
+    box.config({ pushover: { token: "example-token", user: "example-user" } });
+    const set = box.cli(["set", "pushover.priority", "-1"]);
+    assert.equal(set.status, 0, set.stderr);
+    assert.match(set.stdout, /pushover\.priority = low/);
+    const status = box.cli(["status"]);
+    assert.match(status.stdout, /pushover[^\n]*priority low/);
+    assert.doesNotMatch(status.stdout, /example-token|example-user/);
+    assert.equal(box.cli(["set", "pushover.priority", "default"]).status, 0);
+    assert.doesNotMatch(box.cli(["status"]).stdout, /priority low/);
+  });
+});
+
 test("set keeps keys it does not know, and rewrites the file as indented JSON", async () => {
   await withBox((box) => {
     box.config({ somethingElse: { nested: [1, 2] } });

@@ -99,6 +99,19 @@ test("pushover: title and message respect the API character limits", () => {
   assert.equal(form.get("message").endsWith("…"), true);
 });
 
+test("pushover: configured priority applies to both kinds, with event priority as fallback", () => {
+  for (const [priority, expected] of [["lowest", "-2"], ["low", "-1"], ["normal", "0"], ["high", "1"]]) {
+    for (const kind of ["attention", "finished"]) {
+      const request = pushoverRequest(cfg({ pushover: { priority } }), msg(), kind);
+      assert.equal(new URLSearchParams(request.body).get("priority"), expected, kind);
+    }
+  }
+  for (const [kind, expected] of [["attention", "1"], ["finished", "0"]]) {
+    const request = pushoverRequest(cfg({ pushover: { priority: "emergency" } }), msg(), kind);
+    assert.equal(new URLSearchParams(request.body).get("priority"), expected);
+  }
+});
+
 test("pushover: finished notifications use normal priority and form encoding preserves special characters", () => {
   const request = pushoverRequest(cfg({ pushover: { token: "a&b", user: "u + x" } }), msg({ title: "Claude & Code", body: "café ✓" }), "finished");
   const form = new URLSearchParams(request.body);

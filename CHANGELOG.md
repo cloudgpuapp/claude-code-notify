@@ -2,6 +2,10 @@
 
 All notable changes to Claude Code notify are written here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Set `pushover.priority` to use one priority for both finished and needs-you notifications, or reset it to `default` to choose by event.
+
 ## [1.1.0] - 2026-12-01
 
 - A Pushover channel: `claude-notify set pushover.token <app-token>` and `claude-notify set pushover.user <user-key>` turn it on, and `claude-notify test --channel pushover` tries it. A finished notification goes at normal priority and one that needs you at high priority (Pushover's `1`, which sounds through the device's quiet hours). The title is cut to 250 characters, and the message keeps its lines and is cut to 1024, Pushover's limits. Both values live in your user settings only, are masked by `claude-notify status`, and are removed from the text of any error. `pushover.url` points the channel at another server, for a test. Contributed by [@Aaqibhafeezkhan](https://github.com/Aaqibhafeezkhan) in [#4](https://github.com/nrzz/claude-code-notify/pull/4), for the good first issue [#3](https://github.com/nrzz/claude-code-notify/issues/3).

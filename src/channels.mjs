@@ -8,6 +8,7 @@ import https from "node:https";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { cleanText } from "./message.mjs";
+import { pushoverPriorityNumber } from "./config.mjs";
 
 export const DEFAULT_TIMEOUT_MS = 5000;
 
@@ -37,7 +38,7 @@ export function ntfyRequest(cfg, msg, kind) {
   return { url: `${base}/${encodeURIComponent(cfg.ntfy.topic)}`, headers, body: block(msg) };
 }
 
-/** Pushover accepts a form-encoded message at its API endpoint. Priority 1 marks attention pings. */
+/** Pushover accepts a form-encoded message at its API endpoint. By default, priority 1 marks attention pings. */
 export function pushoverRequest(cfg, msg, kind) {
   const form = new URLSearchParams({
     token: cfg.pushover.token, user: cfg.pushover.user, title: cleanText(msg.title, 250),
@@ -45,7 +46,7 @@ export function pushoverRequest(cfg, msg, kind) {
       const lines = block(msg).split("\n").map((line) => cleanText(line)).filter(Boolean);
       const codePoints = Array.from(lines.join("\n"));
       return codePoints.length > 1024 ? codePoints.slice(0, 1023).join("").trimEnd() + "…" : codePoints.join("");
-    })(), priority: kind === "attention" ? "1" : "0",
+    })(), priority: pushoverPriorityNumber(cfg.pushover.priority) ?? (kind === "attention" ? "1" : "0"),
   });
   return { url: cfg.pushover.url, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form.toString() };
 }

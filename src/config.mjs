@@ -84,6 +84,20 @@ export function validPriority(v) {
   return PRIORITY_NAMES.includes(s) || /^[1-5]$/.test(s) ? s : "";
 }
 
+const PUSHOVER_PRIORITIES = ["lowest", "low", "normal", "high"];
+
+function normalizePushoverPriority(value) {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  const input = String(value).trim().toLowerCase();
+  if (PUSHOVER_PRIORITIES.includes(input)) return input;
+  return /^(?:-2|-1|0|1)$/.test(input) ? PUSHOVER_PRIORITIES[Number(input) + 2] : "";
+}
+
+export function pushoverPriorityNumber(value) {
+  const index = PUSHOVER_PRIORITIES.indexOf(value);
+  return index < 0 ? undefined : String(index - 2);
+}
+
 const validTopic = (t) => /^[A-Za-z0-9_-]{1,64}$/.test(t);
 
 function argv(v) {
@@ -128,6 +142,7 @@ export function normalizeConfig(raw) {
     },
     pushover: {
       token: text(pushover.token), user: text(pushover.user),
+      priority: normalizePushoverPriority(pushover.priority),
       url: typeof pushover.url === "string" && validUrl(pushover.url.trim(), { allowHttp: true }) ? pushover.url.trim() : "https://api.pushover.net/1/messages.json",
     },
     slack: { url: hook(slack) },
@@ -166,6 +181,10 @@ export function configProblems(raw) {
   for (const k of ["slack", "discord", "teams"]) url(`${k}.url`, isObj(r[k]) ? r[k].url : undefined);
   url("ntfy.url", isObj(r.ntfy) ? r.ntfy.url : undefined, { allowHttp: true });
   url("pushover.url", isObj(r.pushover) ? r.pushover.url : undefined, { allowHttp: true });
+  const pushPriority = isObj(r.pushover) ? r.pushover.priority : undefined;
+  if (pushPriority !== undefined && !normalizePushoverPriority(pushPriority)) {
+    out.push("pushover.priority is not lowest, low, normal, high or -2 to 1; using priority by event");
+  }
   if (isObj(r.ntfy) && r.ntfy.topic && !validTopic(text(r.ntfy.topic))) out.push("ntfy.topic must be 1 to 64 letters, digits, - or _, so ntfy is off");
   if (r.terminal !== undefined && !TERMINAL_MODES.includes(String(r.terminal).toLowerCase())) out.push(`terminal "${r.terminal}" is not one of ${TERMINAL_MODES.join(", ")}; using osc9`);
   if (r.quiet && !parseQuiet(r.quiet)) out.push(`quiet "${r.quiet}" is not HH:MM-HH:MM, so quiet hours are off`);
@@ -275,7 +294,7 @@ const URL_KEYS = { "slack.url": {}, "discord.url": {}, "teams.url": {}, "ntfy.ur
 const NUMBER_KEYS = { minTurnSeconds: [0, 86400], rateLimitSeconds: [0, 3600] };
 export const SETTING_KEYS = [
   ...BOOL_KEYS, ...Object.keys(NUMBER_KEYS), "quiet", "terminal", "title",
-  "ntfy.topic", "ntfy.url", "ntfy.token", "ntfy.priority", "pushover.token", "pushover.user", "pushover.url", "slack.url", "discord.url", "teams.url", "teams.format",
+  "ntfy.topic", "ntfy.url", "ntfy.token", "ntfy.priority", "pushover.token", "pushover.user", "pushover.url", "pushover.priority", "slack.url", "discord.url", "teams.url", "teams.format",
   "command", "types.<name>",
 ];
 const SECRET_KEYS = new Set(["ntfy.topic", "ntfy.token", "pushover.token", "pushover.user", "pushover.url", "slack.url", "discord.url", "teams.url"]);
@@ -399,6 +418,16 @@ export function applySetting(raw, key, args, { project = false } = {}) {
       if (/\s/.test(value)) return bad(`"${key}" has no spaces.`);
       setIn(data, key, value);
       return done(maskSecret(value));
+    }
+    case "pushover.priority": {
+      if (isClear) return clear("by event (high for needs-you, normal for finished)");
+      if (/^(emergency|2)$/i.test(value)) {
+        return bad('"pushover.priority" emergency (2) requires retry and expire, which this tool does not send.');
+      }
+      const priority = normalizePushoverPriority(value);
+      if (!priority) return bad(`"pushover.priority" is one of ${PUSHOVER_PRIORITIES.join(", ")} or -2 to 1.`);
+      setIn(data, key, priority);
+      return done(priority);
     }
     case "ntfy.priority": {
       if (/^(default|none|off)$/i.test(value)) return clear("by event (high for needs-you, default for finished)");
